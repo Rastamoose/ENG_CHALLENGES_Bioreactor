@@ -85,8 +85,16 @@ void connectMQTT() {
       Serial.println("connected");
       mqtt.subscribe(TOPIC_COMMANDS);
       mqtt.subscribe(TOPIC_MOCK_COMMANDS);
-      mqtt.publish(TOPIC_STATUS, "online", true);
-      Serial.println("Subscribed to live and mock commands");
+
+      // Re-assert retained "online" on every (re)connect. Retry until the
+      // broker accepts it so the retained status can never stay stuck on the
+      // last-will "offline" after a reconnect.
+      while (!mqtt.publish(TOPIC_STATUS, "online", true)) {
+        Serial.println("status publish failed, retrying...");
+        mqtt.loop();
+        delay(100);
+      }
+      Serial.println("Subscribed to live and mock commands; status=online");
     } else {
       Serial.print("failed, rc=");
       Serial.print(mqtt.state());
