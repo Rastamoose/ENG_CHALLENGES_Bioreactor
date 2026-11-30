@@ -2,9 +2,17 @@
 
 ## Laptop MQTT broker
 
-Install Mosquitto 2.1 or later. Connect the laptop and the ESP32 to the same Wi-Fi or phone hotspot. If the laptop's Wi-Fi IPv4 address changes, update both `mosquitto.conf` and `MQTT_HOST` in `Bioreactor.ino`, then restart the broker and upload `Bioreactor.ino` as a standalone Arduino Nano ESP32 sketch.
+Install Mosquitto 2.1 or later. Connect the laptop and the ESP32 to the same Wi-Fi or phone hotspot.
 
-From the project directory, create the password file once. Enter the same password as `MQTT_PASSWORD` in `Bioreactor.ino`.
+Secrets and the broker address live in `creds.h`, which is gitignored. Copy the template once and fill in your own values:
+
+```sh
+cp creds.example.h creds.h
+```
+
+Set `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_HOST` (the laptop's Wi-Fi IPv4 address), `MQTT_USER`, and `MQTT_PASSWORD` in `creds.h`. If the laptop's Wi-Fi IPv4 address changes, update `MQTT_HOST` in `creds.h` and the `listener` line in `mosquitto.conf`, then restart the broker and re-upload `Bioreactor.ino` as a standalone Arduino Nano ESP32 sketch.
+
+From the project directory, create the password file once. Enter the same password as `MQTT_PASSWORD` in `creds.h`.
 
 ```sh
 mosquitto_passwd -c mosquitto.passwd bioreactor

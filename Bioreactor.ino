@@ -14,15 +14,13 @@
 #include <PubSubClient.h>
 #include <cstring>
 
-// ====================== CONFIGURATION ======================
-const char* WIFI_SSID     = "A phone";
-const char* WIFI_PASSWORD = "12345678";
+// Wi-Fi + broker secrets and the broker IP live in creds.h, which is
+// gitignored. Copy creds.example.h to creds.h and fill in your values.
+#include "creds.h"
 
-// Local Mosquitto broker
-const char* MQTT_HOST     = "10.95.86.109";  // Laptop Wi-Fi IP
+// ====================== CONFIGURATION ======================
+// WIFI_SSID, WIFI_PASSWORD, MQTT_HOST, MQTT_USER, MQTT_PASSWORD come from creds.h
 const int   MQTT_PORT     = 1883;
-const char* MQTT_USER     = "bioreactor";
-const char* MQTT_PASSWORD = "bioreactor123";
 
 const char* TOPIC_DATA     = "bioreactor/sensors/data";
 const char* TOPIC_STATUS   = "bioreactor/status";
