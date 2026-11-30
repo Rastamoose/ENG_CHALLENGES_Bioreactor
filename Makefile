@@ -1,29 +1,31 @@
-# fully qualified board name - package:architecture:board:board_options(optional)
-FQBN := arduino:avr:uno
-ifneq ($(wildcard /usr/share/arduino/hardware/archlinux-arduino/avr/boards.txt),)
-export ARDUINO_DIRECTORIES_USER := /usr/share/arduino
-FQBN := archlinux-arduino:avr:uno
-endif
+FQBN := esp32:esp32:nano_nora
 
 # serial monitor baud rate
 BAUD := 115200
 PORT := /dev/ttyACM0
 
 BUILD := BUILD
+# Arduino compiles all .ino files in a sketch folder. Stage the gateway alone.
+SKETCH := $(BUILD)/Bioreactor
+FIRMWARE := $(BUILD)/firmware
 
 .PHONY: all upload monitor db clean
 
-all:
-	arduino-cli compile --fqbn $(FQBN) --build-path $(BUILD)
+all: $(SKETCH)/Bioreactor.ino
+	arduino-cli compile --fqbn $(FQBN) --build-path $(FIRMWARE) $(SKETCH)
+
+$(SKETCH)/Bioreactor.ino: Bioreactor.ino
+	mkdir -p $(SKETCH)
+	cp $< $@
 
 upload: all
-	arduino-cli upload --fqbn $(FQBN) -p $(PORT) --input-dir $(BUILD)
+	arduino-cli upload --fqbn $(FQBN) -p $(PORT) --input-dir $(FIRMWARE) $(SKETCH)
 
 monitor:
 	arduino-cli monitor -p $(PORT) -c baudrate=$(BAUD)
 
-db:
-	arduino-cli compile --fqbn $(FQBN) --build-path $(BUILD) --only-compilation-database
+db: $(SKETCH)/Bioreactor.ino
+	arduino-cli compile --fqbn $(FQBN) --build-path $(FIRMWARE) --only-compilation-database $(SKETCH)
 
 clean:
 	rm -rf $(BUILD)

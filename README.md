@@ -1,1 +1,52 @@
 # ENG_CHALLENGES_Bioreactor
+
+## Laptop MQTT broker
+
+Install Mosquitto 2.1 or later. Connect the laptop and the ESP32 to the same Wi-Fi or phone hotspot. If the laptop's Wi-Fi IPv4 address changes, update both `mosquitto.conf` and `MQTT_HOST` in `Bioreactor.ino`, then restart the broker and upload `Bioreactor.ino` as a standalone Arduino Nano ESP32 sketch.
+
+From the project directory, create the password file once. Enter the same password as `MQTT_PASSWORD` in `Bioreactor.ino`.
+
+```sh
+mosquitto_passwd -c mosquitto.passwd bioreactor
+chmod 600 mosquitto.passwd
+```
+
+The broker runs on the laptop and the ESP32 connects to it as a client. Run `systemctl --user is-active bioreactor-mqtt.service` to check the existing laptop service. If no instance is running, start it in the foreground from the project directory.
+
+```sh
+./scripts/mqtt/broker.sh
+```
+
+Use a trusted local network. MQTT on this listener sends credentials and messages without TLS.
+
+| Direction relative to the broker | Topic | Payload |
+| --- | --- | --- |
+| Incoming from ESP32 | `bioreactor/sensors/data` | CSV `temp,ph,rpm,elapsed_ms`, e.g. `25.40,6.80,1200,1000`. Elapsed time is measured from sketch startup. |
+| Incoming from ESP32 | `bioreactor/status` | Retained `online`, with retained `offline` as the ESP32's last will. |
+| Outgoing to ESP32 | `bioreactor/commands/setpoint/#`, `bioreactor/commands/control/#` | Publish to a concrete topic under either branch. The ESP32 subscribes to `bioreactor/commands/#` and passes the payload to `Serial2` as a line. |
+
+The sketch combines the four readings on `bioreactor/sensors/data`. Separate sensor and actuator topics from the diagram have no publisher in this sketch.
+
+## Watch and test MQTT from the laptop
+
+From the project directory, open one terminal to watch each topic and its payload.
+
+```sh
+./scripts/mqtt/watch.sh
+```
+
+In a second terminal, stream a mock sensor reading and two mock commands about every 500 ms. Press Ctrl+C to stop.
+
+```sh
+./scripts/mqtt/mock.sh
+```
+
+The watcher shows these messages alongside live traffic.
+
+```text
+bioreactor/mock/esp32-to-broker/sensors/data 25.40,6.80,1200,1000
+bioreactor/mock/broker-to-esp32/commands/setpoint/temp 26.0
+bioreactor/mock/broker-to-esp32/commands/control/ping ping
+```
+
+The laptop generates the mock messages. After uploading the sketch, `make monitor` shows the mock setpoint and ping as `MQTT received` lines from the ESP32. The firmware logs mock commands on USB and only forwards live commands to `Serial2`. Use `./scripts/mqtt/watch.sh` to see the mock sensor readings as well.
