@@ -1,5 +1,33 @@
 # ENG_CHALLENGES_Bioreactor
 
+## Quick start on Windows (PowerShell)
+
+Native PowerShell scripts in `scripts\windows\` need no Git Bash. They find
+Mosquitto automatically and read the broker host from `mosquitto.conf` and the
+credentials from `creds.h`.
+
+One-time setup: install Mosquitto 2.1+, copy `creds.example.h` to `creds.h` and
+fill in your values, then create the broker password file (use the same password
+as `MQTT_PASSWORD` in `creds.h`):
+
+```powershell
+Copy-Item creds.example.h creds.h
+& "$env:ProgramFiles\mosquitto\mosquitto_passwd.exe" -c -b mosquitto.passwd bioreactor YOUR_MQTT_PASSWORD
+```
+
+Then open three PowerShell windows in the project directory and run one script in each:
+
+```powershell
+.\scripts\windows\broker.ps1   # the MQTT broker (leave running)
+.\scripts\windows\mock.ps1     # publishes mock data every 500 ms
+.\scripts\windows\watch.ps1    # prints all bioreactor traffic
+```
+
+Press Ctrl+C in a window to stop that script. If PowerShell blocks the scripts,
+start them with `powershell -ExecutionPolicy Bypass -File .\scripts\windows\broker.ps1`.
+
+The sections below describe the equivalent bash scripts for Linux/macOS.
+
 ## Laptop MQTT broker
 
 Install Mosquitto 2.1 or later. Connect the laptop and the ESP32 to the same Wi-Fi or phone hotspot.
