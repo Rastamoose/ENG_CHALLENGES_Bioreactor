@@ -1,0 +1,83 @@
+MQTT SENSOR RECEIVER REFERENCE
+==============================
+
+Connection
+----------
+Broker host: 10.95.86.109 (configured laptop Wi-Fi IP; confirm if it changes)
+Port: 1883, MQTT over TCP without TLS
+Username: bioreactor
+Password: bioreactor123
+Connect on the same local network and use a unique MQTT client ID.
+
+Live sensor data
+----------------
+Subscribe to: bioreactor/sensors/data
+
+Each MQTT payload is plain-text CSV with exactly four fields, in this order:
+  temp,ph,rpm,elapsed_ms
+
+Example payload:
+  25.40,6.80,1200,1000
+
+Field        Type       Meaning
+-----        ----       -------
+temp         decimal    Temperature in degrees Celsius, two decimal places
+ph           decimal    pH, two decimal places
+rpm          integer    Motor speed in revolutions per minute
+elapsed_ms   integer    Milliseconds since the gateway's startup timer began
+
+The example means 25.40 degrees Celsius, pH 6.80, 1200 RPM, at 1000 ms.
+Split the payload on commas and parse the fields in the order above.
+There is no header row, JSON object, timestamp/date, or unit text in the payload.
+All sensor values arrive together on this topic; there are no separate
+live temperature, pH, or RPM topics in the current gateway sketch.
+
+Timing and validation
+---------------------
+The gateway publishes once per successfully parsed input line from the
+sensor board over Serial2. There is no fixed live publishing interval.
+Live sensor messages use QoS 0 and are not retained: a new subscriber
+waits for the next reading, and messages can be lost during disconnection.
+Resubscribe after reconnecting.
+
+Expected ranges: temperature 18-30 degrees Celsius, pH 3.0-7.5,
+RPM 500-1500. Out-of-range readings are still published with the same
+format and no validity flag, so validate them in the receiving application.
+The elapsed timer starts in setup before Wi-Fi/MQTT connection, resets on
+restart, and wraps after approximately 49.7 days. It is not a wall-clock time.
+
+Gateway status
+--------------
+Subscribe to: bioreactor/status
+Payload: online or offline (plain text)
+Status is retained, so a new subscriber can immediately receive the last
+status. The gateway publishes online after connecting; offline is the
+broker's last-will message after it detects an unexpected disconnect.
+
+Receiving example
+-----------------
+With Mosquitto client tools installed, run:
+
+mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v -t 'bioreactor/sensors/data' -t 'bioreactor/status'
+
+The -v option prints the topic followed by its payload, for example:
+  bioreactor/sensors/data 25.40,6.80,1200,1000
+  bioreactor/status online
+
+Mock data for testing
+---------------------
+Subscribe to: bioreactor/mock/esp32-to-broker/sensors/data
+Payload format: the same four CSV fields as live sensor data.
+Mock messages use QoS 1 (unlike live QoS 0) and are not retained.
+
+Run ./scripts/mqtt/mock.sh from the project directory to generate mock
+readings about every 500 ms. The mock timer starts at 0 and increments
+by 500 per cycle; it is simulated, not measured elapsed time.
+
+mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v -t 'bioreactor/mock/esp32-to-broker/sensors/data'
+
+The mock topic is separate from live data. For receiving sensor readings,
+subscribe to the sensor topics above; bioreactor/commands/# carries
+commands sent to the gateway, not sensor readings.
+
+Source: Bioreactor.ino, mosquitto.conf, and scripts/mqtt/mock.sh.
