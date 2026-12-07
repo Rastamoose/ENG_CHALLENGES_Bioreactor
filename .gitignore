@@ -1,3 +1,2 @@
 build/
-BUILD/
-/mosquitto.passwd
+/networker/mosquitto.passwd
