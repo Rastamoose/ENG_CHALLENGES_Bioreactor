@@ -3,10 +3,9 @@ BIOREACTOR MQTT AND UART REFERENCE
 
 Connection
 ----------
-Broker host: 10.95.86.109 (configured laptop Wi-Fi IP; confirm if it changes)
+Read MQTT_HOST, MQTT_USER and MQTT_PASSWORD from networker/creds.h.
+The host IP changes with the network; use the host laptop's current Wi-Fi IP.
 Port: 1883, MQTT without TLS; use the trusted local network.
-Username: bioreactor
-Password: bioreactor123
 Firmware: networker/networker.ino
 
 UART wiring and firmware
@@ -17,32 +16,32 @@ Both boards are Arduino Nano ESP32s, using 115200 baud, 8N1, 3.3 V UART:
   controller GND -> networker GND
 Controller uses Serial1; networker uses Serial2, both with explicit pins.
 Run make network to compile, make upload PORT=/dev/ttyACM0 to upload the gateway.
-Set Wi-Fi credentials and MQTT_HOST in networker/config.h for your network.
+Set Wi-Fi credentials and MQTT_HOST in networker/creds.h for your network.
 
 Controller telemetry is one newline-terminated CSV line per second:
   temp,ph,rpm,heater_on,motor_pwm,base_on,acid_on
 Example:
   30.10,7.02,500,0,310,0,0
 The networker requires all seven fields and rejects malformed/oversized lines.
-Sensor nan readings are preserved as unavailable/fault indications.
+Sensor nan readings on UART become JSON null on MQTT to indicate unavailable/faulty readings.
 
 Live sensor data
 ----------------
 Topic: bioreactor/sensors/data
-Payload: temp,ph,rpm,elapsed_ms
-Example: 30.10,7.02,500,1234
+Payload: JSON object with temp, ph, rpm, elapsed_ms fields
+Example: {"temp":30.10,"ph":7.02,"rpm":500,"elapsed_ms":1234}
 
 Temperature is Celsius, pH is unitless, RPM is integer revolutions/minute.
-Temperature/pH have two decimal places or nan if unavailable/invalid.
-The four-field sensor payload is preserved for existing receivers.
+Temperature/pH are JSON numbers with two decimal places, or null if unavailable/invalid.
+This incorporates the upstream change from MQTT CSV to JSON; update CSV receivers.
 Observed readings are not filtered against setpoint ranges: overspeed or
 unexpected temperature readings must remain visible to the receiver.
 
 Actuator states
 ---------------
 Topic: bioreactor/actuators/state
-Payload: heater_on,motor_pwm,base_on,acid_on,elapsed_ms
-Example: 0,310,0,0,1234
+Payload: JSON object with heater_on, motor_pwm, base_on, acid_on, elapsed_ms
+Example: {"heater_on":0,"motor_pwm":310,"base_on":0,"acid_on":0,"elapsed_ms":1234}
 
 Flags are 0/1, motor PWM is 0-1023. These are commanded output states,
 not measurements of current, heater power, or pump flow.
@@ -100,22 +99,23 @@ reply/network connection can leave a command's outcome unconfirmed.
 Gateway status
 --------------
 Topic: bioreactor/status
-Retained payload online after connecting and subscribing; offline is the
+Retained payload online after connecting and subscribing. Failed online publishes
+are retried once per second without an indefinite wait loop. Offline is the
 last-will payload after the broker detects an unexpected disconnect.
 This describes the gateway connection, not controller/actuator health.
 
 Receiving example
 -----------------
-mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v -t 'bioreactor/sensors/data' -t 'bioreactor/actuators/state' -t 'bioreactor/controller/result' -t 'bioreactor/status'
+mosquitto_sub -h <HOST_IP> -p 1883 -u <MQTT_USER> -P <MQTT_PASSWORD> -v -t 'bioreactor/sensors/data' -t 'bioreactor/actuators/state' -t 'bioreactor/controller/result' -t 'bioreactor/status'
 
 Setpoint example
 ----------------
-mosquitto_pub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -t 'bioreactor/commands/setpoint/temp' -m '30'
+mosquitto_pub -h <HOST_IP> -p 1883 -u <MQTT_USER> -P <MQTT_PASSWORD> -t 'bioreactor/commands/setpoint/temp' -m '30'
 
 Mock data and checks
 --------------------
 ./networker/scripts/mock.sh publishes mock readings every 500 ms to
-bioreactor/mock/esp32-to-broker/sensors/data using the same four sensor
+bioreactor/mock/esp32-to-broker/sensors/data using the same JSON sensor
 fields, with simulated elapsed_ms. Mock publishes use QoS 1, not retained.
 Mock commands under bioreactor/mock/broker-to-esp32/commands/# are logged
 over gateway USB and NEVER forwarded to controller actuators.
@@ -123,3 +123,7 @@ over gateway USB and NEVER forwarded to controller actuators.
 Run python3 networker/test_networker.py for host checks of parsing,
 commands, UART overflow/fragmentation, replies and reconnection behavior.
 These simulate IO; they do not verify Wi-Fi, broker delivery or hardware.
+
+Windows equivalents: networker/scripts/windows/{broker,watch,mock}.ps1.
+The host can run set-broker-ip.ps1 to update both the broker listener and
+MQTT_HOST in creds.h, then restart the broker and re-upload the networker.

@@ -61,9 +61,16 @@ bool formatTelemetry(const char *line, uint32_t elapsedMs, char sensors[SENSOR_S
   if (fields[2] > 65535 || fields[3] > 1 || fields[4] > 1023 || fields[5] > 1 || fields[6] > 1 ||
       (fields[5] && fields[6])) return false;
   const unsigned long elapsed = elapsedMs;
-  const int sensorSize = snprintf(sensors, SENSOR_SIZE, "%.2f,%.2f,%u,%lu", fields[0], fields[1], (unsigned)fields[2], elapsed);
+  char temperature[48], ph[48];
+  if (isnan(fields[0])) strcpy(temperature, "null");
+  else snprintf(temperature, sizeof(temperature), "%.2f", fields[0]);
+  if (isnan(fields[1])) strcpy(ph, "null");
+  else snprintf(ph, sizeof(ph), "%.2f", fields[1]);
+  const int sensorSize = snprintf(sensors, SENSOR_SIZE,
+      "{\"temp\":%s,\"ph\":%s,\"rpm\":%u,\"elapsed_ms\":%lu}", temperature, ph, (unsigned)fields[2], elapsed);
   if (sensorSize < 0 || sensorSize >= (int)SENSOR_SIZE) return false;
-  snprintf(actuators, ACTUATOR_SIZE, "%u,%u,%u,%u,%lu", (unsigned)fields[3], (unsigned)fields[4],
+  snprintf(actuators, ACTUATOR_SIZE,
+      "{\"heater_on\":%u,\"motor_pwm\":%u,\"base_on\":%u,\"acid_on\":%u,\"elapsed_ms\":%lu}", (unsigned)fields[3], (unsigned)fields[4],
       (unsigned)fields[5], (unsigned)fields[6], elapsed);
   return true;
 }

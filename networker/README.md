@@ -4,15 +4,13 @@
 
 | Files | Responsibility |
 | --- | --- |
-| `config.h` | Credentials, MQTT topics, UART pins and connection timing |
-| `wifi_connection.h/.cpp` | Wi-Fi startup and connectivity |
-| `mqtt_connection.h/.cpp` | MQTT connection, subscriptions, retries and publishing |
-| `controller_link.h/.cpp` | UART framing, bounded reads and command transmission |
-| `protocol.h/.cpp` | Pure command validation and telemetry conversion; no hardware/network IO |
-| `bridge.h/.cpp` | Routes MQTT commands to UART and controller readings/replies to MQTT |
-| `networker.ino` | Registers the bridge callbacks and runs the two transports |
+| `networker.ino` | Setup and loop calls |
+| `gateway.h/.cpp` | Wi-Fi/MQTT, controller UART, message routing and reconnects |
+| `protocol.h/.cpp` | Command validation and JSON telemetry formatting; no IO |
+| `config.h` | Topics, UART pins and connection timing |
+| `creds.h` / `creds.example.h` | Team connection settings and template |
 
-Transport modules do not call each other. The bridge connects them through callbacks; changing MQTT internals does not require editing the UART module or the sketch. Keep new work in the file that owns it. This keeps teammate edits apart and gives future merges smaller boundaries. Existing controller methods and wire formats are unchanged.
+The gateway uses direct calls internally; there are no transport wrappers or custom callback interfaces. Protocol parsing stays separate so it can be checked without hardware. Controller CSV UART framing and MQTT JSON payloads are unchanged, with each value under its own key.
 
 From the repository root:
 
@@ -22,4 +20,6 @@ make upload PORT=/dev/ttyACM0
 python3 networker/test_networker.py
 ```
 
-The tests compile the modules separately and exercise the full bridge with fake IO. See [MQTT_REFERENCE.txt](MQTT_REFERENCE.txt) for wiring, commands, payloads and hardware verification limits. Wi-Fi/MQTT credentials live in `config.h`; the local MQTT scripts read credentials from that same file.
+The tests compile the modules separately and exercise the full bridge with fake IO. See [MQTT_REFERENCE.txt](MQTT_REFERENCE.txt) for wiring, commands, payloads and hardware verification limits. Wi-Fi/MQTT credentials live in `creds.h`; the local MQTT scripts read credentials from that same file.
+
+Native Windows scripts live in `scripts/windows/`, including `set-broker-ip.ps1`. They read the same `creds.h` and `mosquitto.conf` as the shell scripts. Retained online status is retried once per second while UART processing continues. The upstream team connection values and broker password file have been preserved; see [CONNECTING.md](CONNECTING.md).

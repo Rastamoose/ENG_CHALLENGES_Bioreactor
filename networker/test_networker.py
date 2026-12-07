@@ -52,7 +52,7 @@ MQTT = r'''
 class PubSubClient {
  public:
  bool online=true,connectOk=true,subscribeOk=true;
- int attempts=0,loops=0;
+ int attempts=0,loops=0,onlineFailures=0,onlineAttempts=0;
  std::vector<std::pair<std::string,std::string>> messages;
  std::vector<std::string> subscriptions;
  PubSubClient(WiFiClient&);
@@ -64,7 +64,14 @@ class PubSubClient {
  bool connected() { return online; }
  bool connect(const char*,const char*,const char*,const char*,int,bool,const char*) { ++attempts; return online=connectOk; }
  bool subscribe(const char *topic) { subscriptions.emplace_back(topic); return subscribeOk; }
- bool publish(const char *topic,const char *value,bool=false) { if(!online) return false; messages.emplace_back(topic,value); return true; }
+ bool publish(const char *topic,const char *value,bool=false) {
+  if(!online) return false;
+  if(std::string(topic)=="bioreactor/status" && std::string(value)=="online") {
+    ++onlineAttempts;
+    if(onlineFailures>0) { --onlineFailures; return false; }
+  }
+  messages.emplace_back(topic,value); return true;
+ }
  bool loop() { ++loops; return online; }
  void disconnect() { online=false; }
 };
@@ -80,7 +87,7 @@ void send(const char *topic, const std::string &payload) {
 }
 void uart(const std::string &line) {
  Serial2.input=line;
- while(Serial2.available()) ControllerLink::update();
+ while(Serial2.available()) Gateway::update();
 }
 std::string latest(const char *topic) {
  for(auto i=testMqtt->messages.rbegin(); i!=testMqtt->messages.rend(); ++i) if(i->first==topic) return i->second;
@@ -109,10 +116,10 @@ int main() {
  assert(latest("bioreactor/controller/result")=="gateway: UART busy"); Serial2.space=128;
  clockMs=1234;
  uart("30.10,7.02,500,0,310,0,1\r\n");
- assert(latest("bioreactor/sensors/data")=="30.10,7.02,500,1234");
- assert(latest("bioreactor/actuators/state")=="0,310,0,1,1234");
+ assert(latest("bioreactor/sensors/data")==R"({"temp":30.10,"ph":7.02,"rpm":500,"elapsed_ms":1234})");
+ assert(latest("bioreactor/actuators/state")==R"({"heater_on":0,"motor_pwm":310,"base_on":0,"acid_on":1,"elapsed_ms":1234})");
  uart("nan,nan,0,0,0,0,0\n");
- assert(latest("bioreactor/sensors/data")=="nan,nan,0,1234");
+ assert(latest("bioreactor/sensors/data")==R"({"temp":null,"ph":null,"rpm":0,"elapsed_ms":1234})");
  auto before=mqtt.messages.size();
  for(const char *bad : {"30,7,500\n","30,7,500,0,310,0,0,extra\n","30,7,500,2,310,0,0\n","30,7,500,0,1024,0,0\n","30,7,500,0,310,1,1\n","30,7,-1,0,310,0,0\n","inf,7,500,0,310,0,0\n","30,7,500.5,0,310,0,0\n","30,7,500,0,310,0,0 junk\n"}) uart(bad);
  assert(mqtt.messages.size()==before);
@@ -122,16 +129,21 @@ int main() {
  uart("# o"); assert(latest("bioreactor/controller/result")==resultBefore);
  uart("k\n"); assert(latest("bioreactor/controller/result")=="controller: ok");
  uart("# rejected\n"); assert(latest("bioreactor/controller/result")=="controller: rejected");
- clockMs=UINT32_MAX-50; Bridge::begin(); clockMs=49;
+ clockMs=UINT32_MAX-50; Gateway::begin(); clockMs=49;
  before=mqtt.messages.size(); uart("30,7,"); assert(mqtt.messages.size()==before);
- uart("500,0,310,0,0\n"); assert(latest("bioreactor/sensors/data")=="30.00,7.00,500,100");
- clockMs=0; Bridge::begin();
+ uart("500,0,310,0,0\n"); assert(latest("bioreactor/sensors/data")==R"({"temp":30.00,"ph":7.00,"rpm":500,"elapsed_ms":100})");
+ clockMs=0; Gateway::begin();
  // UART keeps draining without a network; do not replay old telemetry after reconnect.
  mqtt.online=false; WiFi.state=0; uart("30,7,500,0,310,0,0\n"); assert(Serial2.input.empty());
  mqtt.connectOk=false; WiFi.state=WL_CONNECTED; clockMs=5000; loop();
  int attempts=mqtt.attempts; loop(); assert(mqtt.attempts==attempts);
  clockMs=10000; loop(); assert(mqtt.attempts==attempts+1);
- mqtt.connectOk=true; clockMs=15000; loop(); assert(mqtt.online);
+ mqtt.onlineFailures=2; mqtt.connectOk=true; clockMs=15000; loop(); assert(mqtt.online);
+ assert(mqtt.onlineAttempts==1 && latest("bioreactor/status").empty());
+ uart("30,7,500,0,310,0,0\n"); assert(Serial2.input.empty());
+ loop(); assert(mqtt.onlineAttempts==1);
+ clockMs=16000; loop(); assert(mqtt.onlineAttempts==2);
+ clockMs=17000; loop(); assert(mqtt.onlineAttempts==3);
  assert(latest("bioreactor/status")=="online");
  assert(mqtt.subscriptions.size()>=2);
  mqtt.online=false; mqtt.subscribeOk=false; clockMs=20000; loop(); assert(!mqtt.online);
@@ -141,6 +153,6 @@ with tempfile.TemporaryDirectory(prefix="bioreactor-network-") as directory:
     work=Path(directory)
     for name, contents in (("Arduino.h",ARDUINO),("WiFi.h",WIFI),("PubSubClient.h",MQTT),("test.cpp",TEST)):
         (work/name).write_text(contents)
-    subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-I",str(work),"-I",str(SOURCE),"-include","Arduino.h",str(work/"test.cpp"),*[str(SOURCE/f"{name}.cpp") for name in ("protocol","wifi_connection","mqtt_connection","controller_link","bridge")],"-o",str(work/"test")],check=True)
+    subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-I",str(work),"-I",str(SOURCE),"-include","Arduino.h",str(work/"test.cpp"),*[str(SOURCE/f"{name}.cpp") for name in ("protocol","gateway")],"-o",str(work/"test")],check=True)
     subprocess.run([str(work/"test")],check=True)
     print("Networker checks passed")

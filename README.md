@@ -24,9 +24,9 @@ Use `PORT=/dev/ttyACM1` with either upload target to select another port. `make`
 
 ## Laptop MQTT
 
-Connect the laptop and networker to the same network. Set the laptop IP in `networker/mosquitto.conf` and `MQTT_HOST` in `networker/config.h`; set Wi-Fi credentials there too. Restart the broker and re-upload after changing these settings.
+Connect the laptop and networker to the same network. Set the laptop IP in `networker/mosquitto.conf` and `MQTT_HOST` in `networker/creds.h`; set Wi-Fi credentials there too. Restart the broker and re-upload after changing these settings.
 
-The existing local password file has been preserved. If setting up a new checkout, create it with a password matching `MQTT_PASSWORD` in `networker/config.h`:
+The upstream team connection files have been preserved under `networker/`. For a new setup, copy `networker/creds.example.h` to `networker/creds.h`, fill in your values, and create a password file matching `MQTT_PASSWORD` in `networker/creds.h`:
 
 ```sh
 mosquitto_passwd -c networker/mosquitto.passwd bioreactor
@@ -41,4 +41,26 @@ With Mosquitto and its client tools installed, run these in separate terminals:
 ./networker/scripts/mock.sh       # Publish mock readings/commands; Ctrl+C stops
 ```
 
-Live readings use `bioreactor/sensors/data` with CSV `temp,ph,rpm,elapsed_ms`; actuator states use `bioreactor/actuators/state`. Publish numeric payloads on `bioreactor/commands/setpoint/temp`, `/ph`, or `/rpm`, or send `stop` on `bioreactor/commands/control/stop`. Replies use `bioreactor/controller/result`. Mock commands are only logged over USB. See `networker/MQTT_REFERENCE.txt` for payload details. MQTT uses no TLS; use a trusted local network.
+Live readings use `bioreactor/sensors/data` with JSON fields `temp`, `ph`, `rpm`, `elapsed_ms`; actuator states use `bioreactor/actuators/state`. Publish numeric payloads on `bioreactor/commands/setpoint/temp`, `/ph`, or `/rpm`, or send `stop` on `bioreactor/commands/control/stop`. Replies use `bioreactor/controller/result`. Mock commands are only logged over USB. See `networker/MQTT_REFERENCE.txt` for payload details. MQTT uses no TLS; use a trusted local network.
+
+## Windows PowerShell
+
+Your teammate's native Windows scripts are in `networker/scripts/windows/`. Install Mosquitto, then run these from the repository root in separate PowerShell windows:
+
+```powershell
+.\networker\scripts\windows\broker.ps1
+.\networker\scripts\windows\watch.ps1
+.\networker\scripts\windows\mock.ps1
+```
+
+For a new setup, copy `networker/creds.example.h` to `networker/creds.h`, enter your values, and create `networker/mosquitto.passwd` using `mosquitto_passwd.exe`. The broker password must match `MQTT_PASSWORD`. If PowerShell blocks a script, invoke it with `powershell -ExecutionPolicy Bypass -File <script-path>`.
+
+Only one laptop runs the broker. Everyone else connects as a client to that laptop's current Wi-Fi IP, on a network that permits device-to-device traffic. On the host, update both connection files whenever its IP changes:
+
+```powershell
+.\networker\scripts\windows\set-broker-ip.ps1
+# Or specify it:
+.\networker\scripts\windows\set-broker-ip.ps1 -IP 192.168.0.10
+```
+
+Restart the broker and re-upload the networker after changing the compiled broker IP. Allow incoming TCP port 1883 in the host's firewall if necessary. Clients run `watch.ps1` with the host's IP/credentials and do not start another broker. See [the team connection guide](networker/CONNECTING.md) and [MQTT formats](networker/MQTT_REFERENCE.txt).
