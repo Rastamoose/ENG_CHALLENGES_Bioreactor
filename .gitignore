@@ -1,5 +1,2 @@
 build/
 BUILD/
-/mosquitto.passwd
-/creds.h
-/CONNECTING.md
