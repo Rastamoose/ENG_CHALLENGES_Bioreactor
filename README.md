@@ -106,7 +106,7 @@ Use a trusted local network. MQTT on this listener sends credentials and message
 
 | Direction relative to the broker | Topic | Payload |
 | --- | --- | --- |
-| Incoming from ESP32 | `bioreactor/sensors/data` | CSV `temp,ph,rpm,elapsed_ms`, e.g. `25.40,6.80,1200,1000`. Elapsed time is measured from sketch startup. |
+| Incoming from ESP32 | `bioreactor/sensors/data` | JSON object `{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}`. `temp`/`ph` are decimals, `rpm`/`elapsed_ms` integers. Elapsed time is measured from sketch startup. |
 | Incoming from ESP32 | `bioreactor/status` | Retained `online`, with retained `offline` as the ESP32's last will. |
 | Outgoing to ESP32 | `bioreactor/commands/setpoint/#`, `bioreactor/commands/control/#` | Publish to a concrete topic under either branch. The ESP32 subscribes to `bioreactor/commands/#` and passes the payload to `Serial2` as a line. |
 
@@ -129,7 +129,7 @@ In a second terminal, stream a mock sensor reading and two mock commands about e
 The watcher shows these messages alongside live traffic.
 
 ```text
-bioreactor/mock/esp32-to-broker/sensors/data 25.40,6.80,1200,1000
+bioreactor/mock/esp32-to-broker/sensors/data {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
 bioreactor/mock/broker-to-esp32/commands/setpoint/temp 26.0
 bioreactor/mock/broker-to-esp32/commands/control/ping ping
 ```

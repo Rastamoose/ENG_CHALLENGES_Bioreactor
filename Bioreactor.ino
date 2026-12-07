@@ -126,21 +126,21 @@ void handleIncomingData() {
 
           unsigned long elapsed = millis() - startTime;
 
-          // Outgoing format: temp,ph,rpm,elapsed
-          String outgoing = String(temp, 2) + "," +
-                            String(ph, 2) + "," +
-                            String(rpm) + "," +
-                            String(elapsed);
+          // Outgoing JSON: {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
+          char outgoing[96];
+          snprintf(outgoing, sizeof(outgoing),
+                   "{\"temp\":%.2f,\"ph\":%.2f,\"rpm\":%d,\"elapsed_ms\":%lu}",
+                   temp, ph, rpm, elapsed);
 
           if (valid) {
             Serial.print("Outgoing (valid): ");
             Serial.println(outgoing);
-            mqtt.publish(TOPIC_DATA, outgoing.c_str());
+            mqtt.publish(TOPIC_DATA, outgoing);
           } else {
             Serial.print("Outgoing (out of range): ");
             Serial.println(outgoing);
             // Still publish, but you can choose to ignore later
-            mqtt.publish(TOPIC_DATA, outgoing.c_str());
+            mqtt.publish(TOPIC_DATA, outgoing);
           }
 
         } else {
