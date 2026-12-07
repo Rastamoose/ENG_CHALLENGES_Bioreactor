@@ -28,6 +28,55 @@ start them with `powershell -ExecutionPolicy Bypass -File .\scripts\windows\brok
 
 The sections below describe the equivalent bash scripts for Linux/macOS.
 
+## Shared broker: one host, many clients
+
+The broker runs on **one laptop** (the host). The ESP32 and every teammate
+connect to that host laptop's Wi-Fi IP as clients. Everyone must be on the same
+Wi-Fi/hotspot, and the network must allow device-to-device traffic (phone
+hotspots do; eduroam and most guest/enterprise Wi-Fi do not).
+
+### Host (the person running the broker)
+
+1. Join the Wi-Fi/hotspot, then point the config at this laptop's current IP:
+
+   ```powershell
+   .\scripts\windows\set-broker-ip.ps1
+   ```
+
+   This writes the detected Wi-Fi IPv4 into `mosquitto.conf` and `creds.h`.
+   The hotspot usually hands out a new IP on each reconnect, so re-run this
+   whenever the IP changes.
+
+2. Allow inbound connections through Windows Firewall (one time, as Administrator):
+
+   ```powershell
+   New-NetFirewallRule -DisplayName "Mosquitto MQTT 1883" -Direction Inbound -Protocol TCP -LocalPort 1883 -Action Allow -Profile Any
+   ```
+
+3. Start the broker and leave it running:
+
+   ```powershell
+   .\scripts\windows\broker.ps1
+   ```
+
+4. Re-upload the firmware so the ESP32 uses the current `MQTT_HOST`, since the
+   IP is compiled into the sketch.
+
+### Clients (teammates and tools)
+
+Teammates do **not** run the broker. They connect to the host's IP with the
+shared credentials. The host tells them the current IP (it changes per session)
+and shares the MQTT password out of band (it is never committed to git).
+
+Watch all traffic from a teammate's machine:
+
+```powershell
+mosquitto_sub -h <HOST_IP> -p 1883 -u bioreactor -P <MQTT_PASSWORD> -t 'bioreactor/#' -v
+```
+
+Or copy `creds.example.h` to `creds.h`, set `MQTT_HOST` to the host IP and the
+shared credentials, and run `.\scripts\windows\watch.ps1`.
+
 ## Laptop MQTT broker
 
 Install Mosquitto 2.1 or later. Connect the laptop and the ESP32 to the same Wi-Fi or phone hotspot.
