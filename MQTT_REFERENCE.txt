@@ -3,21 +3,20 @@ MQTT SENSOR RECEIVER REFERENCE
 
 Connection
 ----------
-Broker host: 10.95.86.109 (configured laptop Wi-Fi IP; confirm if it changes)
+Broker host: the host laptop's current Wi-Fi IPv4 address. It changes each
+             session, so get the current value from the host (see CONNECTING.md).
 Port: 1883, MQTT over TCP without TLS
 Username: bioreactor
-Password: bioreactor123
+Password: shared privately by the host; it is not committed to this repo.
 Connect on the same local network and use a unique MQTT client ID.
 
 Live sensor data
 ----------------
 Subscribe to: bioreactor/sensors/data
 
-Each MQTT payload is plain-text CSV with exactly four fields, in this order:
-  temp,ph,rpm,elapsed_ms
+Each MQTT payload is a JSON object with exactly these four key-value pairs:
 
-Example payload:
-  25.40,6.80,1200,1000
+  {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
 
 Field        Type       Meaning
 -----        ----       -------
@@ -27,8 +26,8 @@ rpm          integer    Motor speed in revolutions per minute
 elapsed_ms   integer    Milliseconds since the gateway's startup timer began
 
 The example means 25.40 degrees Celsius, pH 6.80, 1200 RPM, at 1000 ms.
-Split the payload on commas and parse the fields in the order above.
-There is no header row, JSON object, timestamp/date, or unit text in the payload.
+Parse the payload as JSON and read the fields by key (order is not guaranteed).
+There is no header row, timestamp/date, or unit text in the payload.
 All sensor values arrive together on this topic; there are no separate
 live temperature, pH, or RPM topics in the current gateway sketch.
 
@@ -56,25 +55,26 @@ broker's last-will message after it detects an unexpected disconnect.
 
 Receiving example
 -----------------
-With Mosquitto client tools installed, run:
+With Mosquitto client tools installed, run (fill in HOST and PASSWORD):
 
-mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v -t 'bioreactor/sensors/data' -t 'bioreactor/status'
+mosquitto_sub -h HOST -p 1883 -u bioreactor -P PASSWORD -v -t 'bioreactor/sensors/data' -t 'bioreactor/status'
 
 The -v option prints the topic followed by its payload, for example:
-  bioreactor/sensors/data 25.40,6.80,1200,1000
+  bioreactor/sensors/data {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
   bioreactor/status online
 
 Mock data for testing
 ---------------------
 Subscribe to: bioreactor/mock/esp32-to-broker/sensors/data
-Payload format: the same four CSV fields as live sensor data.
+Payload format: the same four JSON key-value pairs as live sensor data.
 Mock messages use QoS 1 (unlike live QoS 0) and are not retained.
 
-Run ./scripts/mqtt/mock.sh from the project directory to generate mock
-readings about every 500 ms. The mock timer starts at 0 and increments
-by 500 per cycle; it is simulated, not measured elapsed time.
+Run ./scripts/mqtt/mock.sh (or scripts\windows\mock.ps1 on Windows) from the
+project directory to generate mock readings about every 500 ms. The mock
+timer starts at 0 and increments by 500 per cycle; it is simulated, not
+measured elapsed time.
 
-mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v -t 'bioreactor/mock/esp32-to-broker/sensors/data'
+mosquitto_sub -h HOST -p 1883 -u bioreactor -P PASSWORD -v -t 'bioreactor/mock/esp32-to-broker/sensors/data'
 
 The mock topic is separate from live data. For receiving sensor readings,
 subscribe to the sensor topics above; bioreactor/commands/# carries
